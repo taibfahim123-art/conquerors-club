@@ -1,0 +1,152 @@
+/* Achievers' Club — Manikganj. Theme: the নৌকাবাইচ boat race on the Dhaleshwari. */
+:root{
+  --river:#0F3D3E; --river2:#17595A; --foam:#9FD3C7;
+  --bg:#EEF2EC; --card:#FFFFFF; --line:#D8E1DA; --ink:#10201F; --mut:#566866;
+  --mag:#D6135F; --mag2:#A80F4B; --gold:#F2A900; --gold-soft:#FFF2CC;
+  --ok:#0B7A55; --ok-soft:#DCF2E8; --warn:#9A5200; --warn-soft:#FBEBD6; --bad:#B42318; --bad-soft:#FCE4E2;
+  --track:#E3EAE5;
+  --fd:"Tiro Bangla","Noto Serif Bengali",Georgia,serif;
+  --fb:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#081716; --card:#0F2423; --line:#1F3B39; --ink:#E7F0EC; --mut:#9DB3AE;
+  --mag:#FF4F8E; --mag2:#FF7AA9; --gold:#FFC23D; --gold-soft:#3A2E0A;
+  --ok:#4FD1A0; --ok-soft:#0E3328; --warn:#F5A35C; --warn-soft:#3A230E; --bad:#FF8A80; --bad-soft:#3D1513;
+  --track:#1B3331; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#081716; --card:#0F2423; --line:#1F3B39; --ink:#E7F0EC; --mut:#9DB3AE;
+  --mag:#FF4F8E; --mag2:#FF7AA9; --gold:#FFC23D; --gold-soft:#3A2E0A;
+  --ok:#4FD1A0; --ok-soft:#0E3328; --warn:#F5A35C; --warn-soft:#3A230E; --bad:#FF8A80; --bad-soft:#3D1513;
+  --track:#1B3331; color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--fb);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--fd);font-weight:400;margin:0;line-height:1.25;text-wrap:balance}
+h2{font-size:21px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.mut{color:var(--mut);font-size:13.5px}
+.num{font-variant-numeric:tabular-nums}
+
+/* ───────── Login ───────── */
+.login{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.15fr 1fr}
+@media (max-width:860px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}}
+.river{position:relative;overflow:hidden;background:var(--river);color:#fff;padding:40px clamp(20px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:340px}
+.river .brand{display:flex;align-items:center;gap:12px}
+.medal{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--river);font-family:var(--fd);font-size:20px;flex:none}
+.river .brand b{font-family:var(--fd);font-weight:400;font-size:20px}
+.river h1{font-size:clamp(32px,5.4vw,60px);max-width:12ch;line-height:1.15}
+.river p{margin:0;max-width:40ch;color:#CFE6E0;font-size:16px}
+.lanes{position:relative;display:flex;flex-direction:column;gap:0;margin-inline:calc(-1 * clamp(20px,5vw,64px))}
+.lane{position:relative;height:46px;border-top:1px dashed rgba(159,211,199,.35)}
+.lane:last-child{border-bottom:1px dashed rgba(159,211,199,.35)}
+.lane .boat{position:absolute;top:9px;left:var(--x);transform:translateX(-100%);transition:left 1.6s cubic-bezier(.2,.7,.2,1)}
+.lane .tag{position:absolute;top:13px;left:12px;font-size:12px;color:#9FD3C7}
+.lanes.start .boat{left:0!important}
+@media (prefers-reduced-motion:reduce){.lane .boat{transition:none}}
+.finish{position:absolute;top:0;bottom:0;right:7%;width:6px;background:repeating-linear-gradient(#fff 0 6px,var(--river) 6px 12px);opacity:.75}
+
+.door{display:flex;align-items:center;justify-content:center;padding:36px clamp(16px,5vw,56px)}
+.door form{width:100%;max-width:400px;display:flex;flex-direction:column;gap:18px}
+.door h2{font-size:26px}
+.field label{display:block;font-weight:600;font-size:14.5px;margin-bottom:6px}
+.field .hint{font-size:13px;color:var(--mut);margin-top:6px}
+.inp{width:100%;padding:13px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-size:17px;letter-spacing:.02em}
+.inp:focus{border-color:var(--river2);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--river2) 25%,transparent)}
+.pin{font-family:ui-monospace,Menlo,monospace;font-size:24px;letter-spacing:.9em;padding-left:18px;text-indent:0}
+.btn{border:0;border-radius:10px;padding:13px 18px;font-weight:700;color:#fff;background:var(--mag);font-size:16px}
+.btn:hover{background:var(--mag2)}
+.btn:disabled{opacity:.6;cursor:wait}
+.ghost{background:transparent;border:1.5px solid var(--line);border-radius:9px;padding:8px 13px;font-weight:600}
+.ghost:hover{border-color:var(--river2)}
+.err{color:var(--bad);font-size:14px;min-height:22px}
+.small{font-size:13px;color:var(--mut)}
+
+/* ───────── App ───────── */
+.wrap{max-width:1120px;margin:0 auto;padding:18px 16px 56px;display:flex;flex-direction:column;gap:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.who{display:flex;align-items:center;gap:12px;min-width:0}
+.av{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#fff;background:var(--river2);font-size:15px}
+.av.sm{width:32px;height:32px;font-size:12.5px}
+.who b{font-family:var(--fd);font-weight:400;font-size:20px;display:block;line-height:1.2}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 11px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+
+/* my race (the one bold element) */
+.race{background:var(--river);color:#fff;border:0;border-radius:18px;padding:20px 20px 16px}
+.race .mut{color:#BFDCD5}
+.race h2{font-size:24px}
+.race .head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.race .score{font-family:var(--fd);font-size:56px;line-height:1}
+.race .score small{font-size:16px;font-family:var(--fb);color:#BFDCD5;margin-left:6px}
+.water{position:relative;height:78px;margin:18px 0 6px;border-top:1px dashed rgba(159,211,199,.4);border-bottom:1px dashed rgba(159,211,199,.4)}
+.water .rival{position:absolute;top:74%;width:9px;height:9px;border-radius:50%;background:#7FB7AC;transform:translate(-50%,-50%);opacity:.8}
+.water .me{position:absolute;top:8px;transform:translateX(-86%);transition:left 1.4s cubic-bezier(.2,.7,.2,1)}
+.water .goal{position:absolute;top:-6px;bottom:-6px;width:5px;background:repeating-linear-gradient(#fff 0 5px,transparent 5px 10px)}
+.water .goal span{position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);font-size:11.5px;white-space:nowrap;color:#BFDCD5}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:#BFDCD5;margin-top:4px}
+.scale span:nth-child(2){visibility:hidden}
+.msg{margin:12px 0 0;font-size:16px;color:#fff}
+.kbars{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}
+.kb{background:rgba(255,255,255,.07);border-radius:10px;padding:10px 12px}
+.kb .r{display:flex;justify-content:space-between;font-size:13.5px;gap:6px}
+.meter{height:6px;border-radius:6px;background:var(--track);margin-top:6px;overflow:hidden}
+.race .meter{background:rgba(255,255,255,.15)}
+.meter i{display:block;height:100%;border-radius:6px;background:var(--gold)}
+.panel .meter i{background:var(--river2)}
+.panel .meter i.full{background:var(--ok)}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+.tile .l{font-size:13px;color:var(--mut);font-weight:600}
+.tile .v{font-family:var(--fd);font-size:26px;margin-top:2px;line-height:1.2}
+.tile .s{font-size:12.5px;color:var(--mut)}
+.up{color:var(--ok)} .dn{color:var(--bad)}
+
+/* champions */
+.champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.ch{border-left:4px solid var(--gold);padding:6px 10px;display:flex;gap:10px;align-items:center;min-width:0}
+.ch .t{font-size:12.5px;color:var(--mut);font-weight:700}
+.ch .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch>div{min-width:0}
+
+/* filters */
+.filters{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.filters>div{flex:1 1 200px;min-width:0}
+.filters label{font-size:13.5px;font-weight:600;display:block;margin-bottom:4px}
+.filters select{width:100%;padding:10px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg)}
+
+/* tables */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th{font-size:12.5px;color:var(--mut);text-align:right;font-weight:700;padding:8px 10px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td.hi{color:var(--ok);font-weight:700} td.lo{color:var(--bad)}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover,tbody tr.click:focus{background:var(--bg);outline:none}
+tr.mine td{background:var(--gold-soft)}
+.sc{display:inline-block;min-width:54px;text-align:center;padding:2px 8px;border-radius:7px;font-weight:700}
+.t1{background:var(--ok-soft);color:var(--ok)} .t2{background:var(--gold-soft);color:var(--ink)} .t3{background:var(--warn-soft);color:var(--warn)} .t4{background:var(--bad-soft);color:var(--bad)}
+.nm{display:flex;align-items:center;gap:10px}
+
+/* teams */
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.team{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;border-top:5px solid var(--c,var(--river2))}
+.team.mine{box-shadow:0 0 0 2px var(--gold)}
+.team .h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.team .h b{display:block;font-family:var(--fd);font-weight:400;font-size:17px;line-height:1.25}
+.rk{font-family:var(--fd);font-size:22px;color:var(--mag)}
+
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(4,20,20,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--card);width:100%;max-width:640px;max-height:88%;overflow:auto;border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+@media (min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:18px}}
+.foot{text-align:center}
+.state{max-width:520px;margin:12vh auto;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}

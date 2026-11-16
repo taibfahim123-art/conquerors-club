@@ -1,0 +1,6 @@
+*.xlsx
+*.xls
+*.csv
+*pins*
+node_modules/
+.DS_Store

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0F3D3E">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin · Achievers’ Club মানিকগঞ্জ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Tiro+Bangla&display=swap">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;background:var(--bg)}
+  .drop.over{border-color:var(--mag);background:var(--card)}
+  .checks{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}
+  .checks li{display:flex;gap:10px;align-items:baseline;font-size:14.5px}
+  .checks .ok{color:var(--ok);font-weight:700} .checks .no{color:var(--mut)}
+  .warn{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 14px;font-size:14px}
+  .good{background:var(--ok-soft);color:var(--ok);border-radius:10px;padding:10px 14px;font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:7px 15px;font-weight:600}
+  .tabs button[aria-selected="true"]{background:var(--river);border-color:var(--river);color:#fff}
+  td input[type=text]{width:100%;min-width:160px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
+  td input[type=color]{width:42px;height:32px;border:0;background:none;padding:0}
+  .pinv{font-family:ui-monospace,Menlo,monospace;font-size:16px;letter-spacing:.15em}
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:980px">
+  <header class="bar">
+    <div class="who"><span class="medal" aria-hidden="true" style="background:var(--river);color:#fff">AC</span><div><b>অ্যাডমিন</b><div class="mut">Achievers’ Club, মানিকগঞ্জ টেরিটরি</div></div></div>
+    <div class="row"><a class="ghost" href="./" style="text-decoration:none">লিডারবোর্ড</a><button class="ghost" id="out" hidden>সাইন আউট</button></div>
+  </header>
+
+  <!-- sign in -->
+  <section class="panel" id="signin" style="max-width:420px">
+    <form id="sf" novalidate style="display:flex;flex-direction:column;gap:14px">
+      <h2>অ্যাডমিন সাইন ইন</h2>
+      <div class="field"><label for="em">ইমেইল</label><input id="em" class="inp" type="email" autocomplete="username"></div>
+      <div class="field"><label for="pw">পাসওয়ার্ড</label><input id="pw" class="inp" type="password" autocomplete="current-password"></div>
+      <div class="err" id="serr" role="alert"></div>
+      <button class="btn" type="submit" id="sbtn">সাইন ইন</button>
+      <p class="small" style="margin:0">শুধু Supabase-এ অ্যাডমিন হিসেবে যোগ করা অ্যাকাউন্ট কাজ করবে। সেটআপের নিয়ম README-তে আছে।</p>
+    </form>
+  </section>
+
+  <div id="main" hidden style="display:flex;flex-direction:column;gap:18px">
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="up">রিপোর্ট আপলোড</button>
+      <button role="tab" aria-selected="false" data-tab="people">লগইন ও পিন</button>
+      <button role="tab" aria-selected="false" data-tab="teams">টিমের নাম</button>
+      <button role="tab" aria-selected="false" data-tab="months">মাসের ডেটা</button>
+    </nav>
+
+    <!-- upload -->
+    <section id="t-up" style="display:flex;flex-direction:column;gap:18px">
+      <div class="panel">
+        <h2>দৈনিক রিপোর্ট দিন</h2>
+        <p class="mut" style="margin:4px 0 14px">৭টি রিপোর্ট একসাথে টেনে আনুন বা বেছে নিন। ফাইল এই ব্রাউজারেই পড়া হয়; শুধু হিসাব করা স্কোর-ডেটা Supabase-এ যায়, মূল ফাইল নয়।</p>
+        <label class="drop" id="drop" for="files">
+          <b>Excel ফাইলগুলো এখানে ছাড়ুন</b><br><span class="mut">অথবা চাপ দিয়ে বেছে নিন (.xlsx)</span>
+          <input id="files" type="file" accept=".xlsx,.xls,.csv" multiple style="position:absolute;opacity:0;width:1px;height:1px">
+        </label>
+        <ul class="checks" id="checks"></ul>
+        <div class="row" style="margin-top:16px"><button class="btn" id="check" disabled>রিপোর্ট যাচাই করুন</button><button class="ghost" id="clear">ফাইল সরান</button></div>
+      </div>
+      <div class="panel" id="preview" hidden></div>
+      <div class="panel" id="result" hidden></div>
+    </section>
+
+    <!-- people -->
+    <section id="t-people" class="panel" hidden>
+      <div class="ph"><h2>লগইন ও পিন</h2><input id="q" class="inp" style="max-width:280px;padding:9px 12px;font-size:15px" placeholder="নাম বা আইডি খুঁজুন"></div>
+      <div id="pmsg"></div>
+      <div class="scroll"><table id="ptab"></table></div>
+    </section>
+
+    <!-- teams -->
+    <section id="t-teams" class="panel" hidden>
+      <div class="ph"><h2>টিমের নাম ও রং</h2><button class="btn" id="saveTeams">টিমের নাম সংরক্ষণ করুন</button></div>
+      <p class="mut" style="margin-top:0">নাম খালি রাখলে ডিএসএস-এর নামই দেখাবে।</p>
+      <div id="tmsg"></div>
+      <div class="scroll"><table id="ttab"></table></div>
+    </section>
+
+    <!-- months -->
+    <section id="t-months" class="panel" hidden>
+      <h2>আপলোড করা মাস</h2>
+      <p class="mut">লিডারবোর্ডে সবসময় সর্বশেষ তারিখের ডেটা দেখায়। একই মাসে আবার আপলোড করলে আগেরটা বদলে যায়।</p>
+      <div class="scroll"><table id="mtab"></table></div>
+    </section>
+  </div>
+</div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script type="module" src="admin.js"></script>
+</body>
+</html>

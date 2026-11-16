@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F3D3E">
+<meta name="robots" content="noindex,nofollow">
+<title>Achievers’ Club · মানিকগঞ্জ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Tiro+Bangla&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ───────── Login ───────── -->
+<main id="gate" class="login">
+  <section class="river" aria-label="Achievers’ Club মানিকগঞ্জ">
+    <div class="brand"><span class="medal" aria-hidden="true">AC</span><b>Achievers’ Club</b></div>
+    <div>
+      <h1>মানিকগঞ্জের নৌকাবাইচ</h1>
+      <p>প্রতিটি লেনদেন, রেজিস্ট্রেশন আর সঞ্চয় আপনার নৌকাকে এগিয়ে নেয়। দেখুন এই মাসে আপনি কোথায় আছেন।</p>
+    </div>
+    <div class="lanes start" id="lanes" aria-hidden="true"></div>
+  </section>
+
+  <section class="door">
+    <form id="f" novalidate>
+      <div>
+        <h2>লগ ইন করুন</h2>
+        <p class="small" style="margin:4px 0 0">মানিকগঞ্জ টেরিটরির ডিএসও, ডিএসএস ও ওএম-দের জন্য</p>
+      </div>
+      <div class="field">
+        <label for="id">লগইন আইডি</label>
+        <input id="id" class="inp" autocomplete="username" autocapitalize="characters" spellcheck="false" placeholder="01XXXXXXXXX">
+        <div class="hint">ডিএসও দেবেন আরএ ওয়ালেট নম্বর, ডিএসএস দেবেন ডিএসএস আইডি (যেমন DSOSUP083-1845), ওএম দেবেন এমএ ওয়ালেট নম্বর।</div>
+      </div>
+      <div class="field">
+        <label for="pin">৬ সংখ্যার পিন</label>
+        <input id="pin" class="inp pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" pattern="\d{6}" placeholder="••••••">
+        <div class="hint">পিন না পেলে বা ভুলে গেলে টেরিটরি ম্যানেজারের কাছ থেকে নতুন পিন নিন।</div>
+      </div>
+      <div class="err" id="err" role="alert"></div>
+      <button class="btn" id="go" type="submit">লিডারবোর্ড খুলুন</button>
+    </form>
+  </section>
+</main>
+
+<!-- ───────── App ───────── -->
+<div id="app" hidden>
+  <div class="wrap">
+    <header class="bar">
+      <div class="who" id="who"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="pill num" id="till"></span>
+        <button class="ghost" id="pinBtn" type="button">পিন বদলান</button>
+        <button class="ghost" id="out" type="button">লগ আউট</button>
+      </div>
+    </header>
+
+    <section class="panel race" id="race"></section>
+    <section class="tiles" id="tiles" aria-label="মোট অর্জন"></section>
+
+    <section class="panel"><div class="ph"><h2>প্যারামিটার চ্যাম্পিয়ন</h2><span class="mut" id="champS"></span></div><div class="champs" id="champs"></div></section>
+
+    <section class="panel filters" aria-label="ফিল্টার">
+      <div><label for="fdh">ডিস্ট্রিবিউটর</label><select id="fdh"></select></div>
+      <div><label for="fdss">ডিএসএস টিম</label><select id="fdss"></select></div>
+      <div style="flex:0 0 auto"><button class="ghost" id="rs" type="button">ফিল্টার রিসেট</button></div>
+    </section>
+
+    <section class="panel"><div class="ph"><h2>অপারেশন ম্যানেজার স্কোর</h2><span class="mut">ওএম-এর A2M কলামে BZP (A2M + D2C)</span></div><div class="scroll"><table id="tom"></table></div></section>
+
+    <section class="panel"><div class="ph"><h2>টিম পারফরম্যান্স</h2><span class="mut">ডিএসএস স্কোর অনুযায়ী</span></div><div class="teams" id="teams"></div></section>
+
+    <section class="panel"><div class="ph"><h2>ডিএসও লিডারবোর্ড</h2><span class="mut">ডিস্ট্রিবিউটরের মধ্যে র‍্যাংক। বিস্তারিত দেখতে সারিতে চাপুন।</span></div><div class="scroll"><table id="tdso"></table></div></section>
+
+    <p class="mut foot" id="foot"></p>
+  </div>
+</div>
+
+<div id="state" class="state" hidden></div>
+<div class="sheet" id="sheet" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
