@@ -9,7 +9,10 @@
 --       ac_dashboard(token)      → latest month's leaderboard with every wallet number removed
 --       ac_change_pin / ac_logout
 --   * Admin functions (ac_admin_*) need a Supabase Auth login whose user id is in ac_admins.
---   * PINs are stored only as bcrypt hashes; session tokens only as SHA-256 hashes.
+--   * PINs are checked against bcrypt hashes; session tokens are stored only as SHA-256 hashes.
+--   * PIN vault (added 2026-12-01): a copy of each PIN is kept ENCRYPTED in ac_pin_vault so the admin
+--     can see it again. The key lives in Supabase Vault (secret "ac_pin_vault_key"), created
+--     automatically; only ac_admin_pin_list() decrypts, and only for a signed-in admin.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -61,6 +64,20 @@ create table if not exists public.ac_admins (
   email    text
 );
 
+create table if not exists public.ac_pin_vault (       -- encrypted copy of each PIN (admin can view)
+  login_id    text primary key references public.ac_people(login_id) on delete cascade,
+  enc         bytea not null,
+  source      text not null,                            -- new | reset | self | restored
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists public.ac_vault_keyring (   -- fallback key store, used only if Supabase Vault is unavailable
+  id  int primary key check (id = 1),
+  k   text not null
+);
+
+alter table public.ac_pin_vault     enable row level security;
+alter table public.ac_vault_keyring enable row level security;
 alter table public.ac_people      enable row level security;
 alter table public.ac_sessions    enable row level security;
 alter table public.ac_login_guard enable row level security;
@@ -69,7 +86,8 @@ alter table public.ac_teams       enable row level security;
 alter table public.ac_admins      enable row level security;
 
 revoke all on public.ac_people, public.ac_sessions, public.ac_login_guard,
-              public.ac_snapshots, public.ac_teams, public.ac_admins
+              public.ac_snapshots, public.ac_teams, public.ac_admins,
+              public.ac_pin_vault, public.ac_vault_keyring
   from anon, authenticated, public;
 
 -- ───────────────────────── helpers ─────────────────────────
@@ -115,6 +133,39 @@ language sql stable security definer set search_path = public as $$
   join public.ac_people p on p.login_id = s.login_id
   where s.token_hash = public.ac_hash_token(p_token) and s.expires_at > now() and p.active
 $$;
+
+-- ───────────────────────── PIN vault helpers (internal, never granted) ─────────────────────────
+create or replace function public.ac_vault_key() returns text
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare v_k text;
+begin
+  select k into v_k from public.ac_vault_keyring where id = 1;   -- fallback key, if one was ever made
+  if v_k is not null then return v_k; end if;
+  begin
+    execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v_k using 'ac_pin_vault_key';
+    if v_k is null then
+      execute 'select vault.create_secret($1, $2, $3)'
+        using encode(extensions.gen_random_bytes(32), 'hex'), 'ac_pin_vault_key', 'Achievers Club PIN vault key';
+      execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v_k using 'ac_pin_vault_key';
+    end if;
+  exception when others then
+    v_k := null;                                                -- Supabase Vault not available here
+  end;
+  if v_k is null then
+    insert into public.ac_vault_keyring(id, k) values (1, encode(extensions.gen_random_bytes(32), 'hex'))
+    on conflict (id) do nothing;
+    select k into v_k from public.ac_vault_keyring where id = 1;
+  end if;
+  return v_k;
+end $$;
+
+create or replace function public.ac_vault_put(p_login text, p_pin text, p_source text) returns void
+language plpgsql volatile security definer set search_path = public, extensions as $$
+begin
+  insert into public.ac_pin_vault(login_id, enc, source, updated_at)
+  values (p_login, extensions.pgp_sym_encrypt(p_pin, public.ac_vault_key()), p_source, now())
+  on conflict (login_id) do update set enc = excluded.enc, source = excluded.source, updated_at = now();
+end $$;
 
 -- ───────────────────────── public RPCs ─────────────────────────
 create or replace function public.ac_login(p_login text, p_pin text) returns jsonb
@@ -176,6 +227,7 @@ begin
   end if;
   update public.ac_people set pin_hash = extensions.crypt(p_new, extensions.gen_salt('bf', 8)), updated_at = now()
    where login_id = v_p.login_id;
+  perform public.ac_vault_put(v_p.login_id, p_new, 'self');
   -- sign out other devices
   delete from public.ac_sessions where login_id = v_p.login_id and token_hash <> public.ac_hash_token(p_token);
   return jsonb_build_object('ok', true);
@@ -259,6 +311,7 @@ begin
       insert into public.ac_people(login_id, role, name, ma, dss_id, dso_id, pin_hash)
       values (v_id, v_row->>'role', v_row->>'name', v_row->>'ma', v_row->>'dss_id', v_row->>'dso_id',
               extensions.crypt(v_pin, extensions.gen_salt('bf', 8)));
+      perform public.ac_vault_put(v_id, v_pin, 'new');
       v_new := v_new || jsonb_build_object('login_id', v_id, 'role', v_row->>'role', 'name', v_row->>'name', 'pin', v_pin);
     end if;
   end loop;
@@ -289,6 +342,7 @@ begin
   update public.ac_people set pin_hash = extensions.crypt(v_pin, extensions.gen_salt('bf', 8)), updated_at = now()
    where login_id = v_id;
   if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
+  perform public.ac_vault_put(v_id, v_pin, 'reset');
   delete from public.ac_sessions where login_id = v_id;
   delete from public.ac_login_guard where login_id = v_id;
   return jsonb_build_object('ok', true, 'login_id', v_id, 'pin', v_pin);
@@ -352,6 +406,48 @@ begin
   return jsonb_build_object('ok', true, 'saved', n);
 end $$;
 
+-- Everyone with their PIN (decrypted from the vault). Admin only.
+create or replace function public.ac_admin_pin_list() returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare v_k text;
+begin
+  perform public.ac_require_admin();
+  v_k := public.ac_vault_key();
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'login_id', p.login_id, 'role', p.role, 'name', p.name, 'active', p.active,
+      'last_login', p.last_login,
+      'locked', coalesce(g.locked_until > now(), false),
+      'pin', case when v.enc is null then null else extensions.pgp_sym_decrypt(v.enc, v_k) end,
+      'pin_source', v.source, 'pin_at', v.updated_at)
+      order by case p.role when 'tm' then 1 when 'om' then 2 when 'dss' then 3 else 4 end, p.name)
+    from public.ac_people p
+    left join public.ac_login_guard g on g.login_id = p.login_id
+    left join public.ac_pin_vault v on v.login_id = p.login_id), '[]');
+end $$;
+
+-- Fill the vault from an old PIN list (CSV/Excel). A PIN is stored only if it matches the
+-- person's current PIN, so a wrong or outdated file cannot change anyone's login.
+create or replace function public.ac_admin_vault_restore(p_rows jsonb) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare v_row jsonb; v_id text; v_pin text; v_hash text;
+        n_ok int := 0; n_bad int := 0; n_unknown int := 0;
+begin
+  perform public.ac_require_admin();
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 2000 then raise exception 'bad list'; end if;
+  for v_row in select * from jsonb_array_elements(p_rows) loop
+    v_id := public.ac_norm_login(v_row->>'login_id');
+    v_pin := btrim(coalesce(v_row->>'pin', ''));
+    if v_pin ~ '^\d{1,6}$' then v_pin := lpad(v_pin, 6, '0'); end if;  -- Excel drops leading zeros
+    select pin_hash into v_hash from public.ac_people where login_id = v_id;
+    if v_hash is null then n_unknown := n_unknown + 1;
+    elsif v_pin ~ '^\d{6}$' and extensions.crypt(v_pin, v_hash) = v_hash then
+      perform public.ac_vault_put(v_id, v_pin, 'restored'); n_ok := n_ok + 1;
+    else n_bad := n_bad + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'restored', n_ok, 'mismatch', n_bad, 'unknown', n_unknown);
+end $$;
+
 -- ───────────────────────── function permissions ─────────────────────────
 -- Lock every ac_* function first (Supabase grants new functions to anon by default),
 -- then open only the ones the site needs. Other functions in this project are untouched.
@@ -377,3 +473,5 @@ grant execute on function public.ac_admin_snapshots()              to authentica
 grant execute on function public.ac_admin_delete_snapshot(text)    to authenticated;
 grant execute on function public.ac_admin_teams()                  to authenticated;
 grant execute on function public.ac_admin_set_teams(jsonb)         to authenticated;
+grant execute on function public.ac_admin_pin_list()               to authenticated;
+grant execute on function public.ac_admin_vault_restore(jsonb)     to authenticated;

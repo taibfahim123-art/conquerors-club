@@ -1,5 +1,5 @@
-import { rpc, signIn, refresh, store, ApiError } from './api.js';
-import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js';
+import { rpc, signIn, refresh, store, ApiError } from './api.js?v=2026120101';
+import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js?v=2026120101';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,53 +101,112 @@ async function publish() {
     R.hidden = false;
     R.innerHTML = `<div class="good"><b>প্রকাশিত হয়েছে।</b> ${esc(r.month)}, ${esc(r.till)} পর্যন্ত। ${r.deactivated ? `${r.deactivated} জনের লগইন বন্ধ করা হয়েছে (এই মাসের তালিকায় নেই)।` : ''}</div>` +
       (r.new_people.length ? pinTable(r.new_people, 'নতুন লগইন ও পিন') : '<p class="mut">নতুন কোনো লগইন তৈরি হয়নি; সবার আগের পিনই চলবে।</p>');
-    wirePinCsv(r.new_people);
     b.textContent = 'প্রকাশিত';
   } catch (e) {
     b.disabled = false; b.textContent = 'লিডারবোর্ডে প্রকাশ করুন';
     R.hidden = false; R.innerHTML = `<div class="warn">প্রকাশ করা যায়নি: ${esc(e.message)}</div>`;
   }
 }
-function pinTable(list, title) {
-  return `<h3 style="font-size:17px;margin:14px 0 6px">${title}</h3>
-    <div class="warn" style="margin-bottom:10px">পিনগুলো শুধু এখনই দেখা যাবে। CSV নামিয়ে নিন এবং প্রত্যেককে আলাদাভাবে নিজের পিন দিন। ফাইলটি কোনো গ্রুপে শেয়ার করবেন না।</div>
-    <button class="btn" id="csv">পিনের CSV নামান</button>
-    <div class="scroll" style="margin-top:10px;max-height:420px"><table><thead><tr><th class="l">লগইন আইডি</th><th class="l">নাম</th><th class="l">ভূমিকা</th><th class="l">পিন</th></tr></thead><tbody>${list.map(p => `<tr><td class="l">${esc(p.login_id)}</td><td class="l">${esc(p.name)}</td><td class="l">${ROLE[p.role]}</td><td class="l pinv">${esc(p.pin)}</td></tr>`).join('')}</tbody></table></div>`;
+/* ───────── PIN sheet: SMS / copy / Excel ───────── */
+const PINS = new Map(); // login_id -> { login_id, name, role, pin } (latest known)
+const SITE = new URL('./', location.href).href;
+const smsText = p => `Achievers’ Club – মানিকগঞ্জ\nনাম: ${p.name}\nলগইন আইডি: ${p.login_id}\nপিন: ${p.pin}\nলিংক: ${SITE}\nপিন অন্য কাউকে দেবেন না।`;
+const smsHref = p => `sms:${/^01\d{9}$/.test(p.login_id) ? p.login_id : ''}?&body=${encodeURIComponent(smsText(p))}`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* fall back below */ }
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); return ok;
 }
-function wirePinCsv(list) {
-  const b = $('#csv'); if (!b) return;
-  b.addEventListener('click', () => {
-    const q = v => `"${String(v).replace(/"/g, '""')}"`;
-    const csv = '﻿' + ['Login ID,Name,Role,PIN', ...list.map(p => [q(p.login_id), q(p.name), q(p.role.toUpperCase()), q(p.pin)].join(','))].join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `achievers-club-manikganj-pins-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  });
+function flash(btn, text) { const o = btn.dataset.label || btn.textContent; btn.dataset.label = o; btn.textContent = text; setTimeout(() => { btn.textContent = o; }, 1600); }
+function excel(list, file) {
+  const rows = [['Login ID', 'Name', 'Role', 'PIN', 'SMS'], ...list.map(p => [p.login_id, p.name, String(p.role).toUpperCase(), p.pin || '', p.pin ? smsText(p) : ''])];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  rows.forEach((r, i) => { if (i) ['A', 'D'].forEach(c => { const cell = ws[c + (i + 1)]; if (cell) { cell.t = 's'; cell.z = '@'; } }); });
+  ws['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 6 }, { wch: 8 }, { wch: 60 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'PINs');
+  XLSX.writeFile(wb, file);
 }
+const stamp = () => new Date().toISOString().slice(0, 10);
+const pinActions = p => p.pin ? `<div class="row" style="gap:6px;flex-wrap:nowrap"><button class="ghost sm" type="button" data-sms-copy="${esc(p.login_id)}">SMS কপি</button><a class="ghost sm" href="${esc(smsHref(p))}" style="text-decoration:none">💬 SMS</a></div>` : '';
 
-/* ───────── people ───────── */
+function pinTable(list, title) {
+  list.forEach(p => PINS.set(p.login_id, p));
+  NEWLIST = list;
+  return `<h3 style="font-size:17px;margin:14px 0 6px">${title}</h3>
+    <div class="warn" style="margin-bottom:10px">পিনগুলো ভল্টে এনক্রিপ্ট করে রাখা হয়েছে, পরে "লগইন ও পিন" ট্যাবেও দেখা যাবে। প্রত্যেককে আলাদাভাবে নিজের পিন দিন। কোনো গ্রুপে শেয়ার করবেন না।</div>
+    <div class="row"><button class="btn" type="button" data-new="copy">সবার SMS কপি</button><button class="ghost" type="button" data-new="xlsx">Excel নামান</button></div>
+    <div class="scroll" style="margin-top:10px;max-height:420px"><table><thead><tr><th class="l">লগইন আইডি</th><th class="l">নাম</th><th class="l">ভূমিকা</th><th class="l">পিন</th><th></th></tr></thead><tbody>${list.map(p => `<tr><td class="l">${esc(p.login_id)}</td><td class="l">${esc(p.name)}</td><td class="l">${ROLE[p.role]}</td><td class="l pinv">${esc(p.pin)}</td><td>${pinActions(p)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+let NEWLIST = [];
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-sms-copy]');
+  if (c) { const p = PINS.get(c.dataset.smsCopy); if (p) flash(c, await copyText(smsText(p)) ? 'কপি হয়েছে ✓' : 'কপি হয়নি'); return; }
+  const n = e.target.closest('[data-new]');
+  if (n) {
+    if (n.dataset.new === 'copy') flash(n, await copyText(NEWLIST.map(smsText).join('\n\n— — —\n\n')) ? `${NEWLIST.length} জনের SMS কপি হয়েছে ✓` : 'কপি হয়নি');
+    else excel(NEWLIST, `achievers-club-manikganj-new-pins-${stamp()}.xlsx`);
+  }
+});
+
+/* ───────── people + PIN vault ───────── */
 let PEOPLE = [];
 async function loadPeople() {
   $('#ptab').innerHTML = '<tbody><tr><td class="l mut">লোড হচ্ছে…</td></tr></tbody>';
-  try { PEOPLE = await arpc('ac_admin_people'); paintPeople(); }
+  try { PEOPLE = await arpc('ac_admin_pin_list'); PEOPLE.forEach(p => { if (p.pin) PINS.set(p.login_id, p); }); paintPeople(); }
   catch (e) { $('#ptab').innerHTML = `<tbody><tr><td class="l">${esc(e.message)}</td></tr></tbody>`; }
 }
+const SRC = { new: 'নতুন', reset: 'রিসেট', self: 'নিজে বদলেছে', restored: 'ফাইল থেকে' };
 function paintPeople() {
-  const q = $('#q').value.trim().toLowerCase();
+  const q = $('#q').value.trim().toLowerCase(), show = $('#showPins').checked;
+  const act = PEOPLE.filter(p => p.active), have = act.filter(p => p.pin).length;
+  $('#vsum').innerHTML = `সক্রিয় ${bnum(act.length)} জনের মধ্যে <b>${bnum(have)}</b> জনের পিন ভল্টে আছে।` + (have < act.length ? ` <span class="lo">${bnum(act.length - have)} জনের নেই</span> — ওপরের "পুরোনো পিনের ফাইল" বোতাম দিয়ে ভরুন, অথবা তাঁদের "নতুন পিন দিন"।` : ' ✓');
   const L = PEOPLE.filter(p => !q || p.name.toLowerCase().includes(q) || p.login_id.toLowerCase().includes(q));
-  $('#ptab').innerHTML = `<thead><tr><th class="l">নাম</th><th class="l">লগইন আইডি</th><th class="l">ভূমিকা</th><th class="l">অবস্থা</th><th class="l">শেষ লগইন</th><th></th></tr></thead><tbody>${L.map(p =>
-    `<tr><td class="l">${esc(p.name)}</td><td class="l">${esc(p.login_id)}</td><td class="l">${ROLE[p.role]}</td><td class="l">${!p.active ? '<span class="lo">বন্ধ</span>' : p.locked ? '<span class="lo">সাময়িক লক</span>' : 'সক্রিয়'}</td><td class="l mut">${p.last_login ? new Date(p.last_login).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : 'কখনো না'}</td><td><button class="ghost" data-reset="${esc(p.login_id)}">নতুন পিন দিন</button></td></tr>`).join('') || '<tr><td class="l mut" colspan="6">কেউ মেলেনি।</td></tr>'}</tbody>`;
+  $('#ptab').innerHTML = `<thead><tr><th class="l">নাম</th><th class="l">লগইন আইডি</th><th class="l">ভূমিকা</th><th class="l">পিন</th><th class="l">অবস্থা</th><th class="l">শেষ লগইন</th><th></th></tr></thead><tbody>${L.map(p =>
+    `<tr><td class="l">${esc(p.name)}</td><td class="l">${esc(p.login_id)}</td><td class="l">${ROLE[p.role]}</td><td class="l">${p.pin ? `<span class="pinv">${show ? esc(p.pin) : '••••••'}</span><div class="mut" style="font-size:11.5px">${SRC[p.pin_source] || ''}</div>` : '<span class="mut">ভল্টে নেই</span>'}</td><td class="l">${!p.active ? '<span class="lo">বন্ধ</span>' : p.locked ? '<span class="lo">সাময়িক লক</span>' : 'সক্রিয়'}</td><td class="l mut">${p.last_login ? new Date(p.last_login).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : 'কখনো না'}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${p.active ? pinActions(p) : ''}<button class="ghost sm" data-reset="${esc(p.login_id)}">নতুন পিন দিন</button></div></td></tr>`).join('') || '<tr><td class="l mut" colspan="7">কেউ মেলেনি।</td></tr>'}</tbody>`;
 }
+const bnum = n => String(n);
 $('#q').addEventListener('input', paintPeople);
+$('#showPins').addEventListener('change', paintPeople);
 $('#ptab').addEventListener('click', async e => {
-  const id = e.target.closest('[data-reset]')?.dataset.reset; if (!id) return;
-  const p = PEOPLE.find(x => x.login_id === id);
+  const b = e.target.closest('[data-reset]'); if (!b) return;
+  const id = b.dataset.reset, p = PEOPLE.find(x => x.login_id === id);
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'নিশ্চিত? আবার চাপুন'; setTimeout(() => { b.dataset.armed = ''; b.textContent = 'নতুন পিন দিন'; }, 4000); return; }
   try {
     const r = await arpc('ac_admin_reset_pin', { p_login: id });
-    $('#pmsg').innerHTML = r.ok ? `<div class="good" style="margin-bottom:12px"><b>${esc(p.name)}</b> (${esc(id)})-এর নতুন পিন: <span class="pinv">${esc(r.pin)}</span>. পুরোনো পিন ও সব সেশন বাতিল হয়েছে।</div>` : `<div class="warn">পিন বদলানো যায়নি।</div>`;
+    $('#pmsg').innerHTML = r.ok ? `<div class="good" style="margin-bottom:12px"><b>${esc(p.name)}</b> (${esc(id)})-এর নতুন পিন: <span class="pinv">${esc(r.pin)}</span>. পুরোনো পিন ও সব সেশন বাতিল হয়েছে। ${pinActions({ ...p, pin: r.pin })}</div>` : `<div class="warn">পিন বদলানো যায়নি।</div>`;
+    if (r.ok) PINS.set(id, { ...p, pin: r.pin });
     loadPeople();
   } catch (err) { $('#pmsg').innerHTML = `<div class="warn">${esc(err.message)}</div>`; }
+});
+$('#copyAll').addEventListener('click', async e => {
+  const L = PEOPLE.filter(p => p.active && p.pin);
+  if (!L.length) { $('#pmsg').innerHTML = '<div class="warn" style="margin-bottom:12px">ভল্টে কোনো পিন নেই।</div>'; return; }
+  flash(e.currentTarget, await copyText(L.map(smsText).join('\n\n— — —\n\n')) ? `${L.length} জনের SMS কপি হয়েছে ✓` : 'কপি হয়নি');
+});
+$('#xlsAll').addEventListener('click', () => {
+  const L = PEOPLE.filter(p => p.active);
+  if (!L.length) return;
+  excel(L, `achievers-club-manikganj-all-pins-${stamp()}.xlsx`);
+});
+$('#restore').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#pmsg').innerHTML = '<div class="mut" style="margin-bottom:12px">ফাইল পড়া হচ্ছে…</div>';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { raw: true });
+    const rows = [];
+    for (const n of wb.SheetNames) {
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' });
+      const norm = h => String(h).toLowerCase().replace(/[\s_\-]/g, '');
+      const hi = aoa.findIndex(r => r.some(h => norm(h) === 'loginid') && r.some(h => norm(h) === 'pin'));
+      if (hi < 0) continue;
+      const li = aoa[hi].findIndex(h => norm(h) === 'loginid'), pi = aoa[hi].findIndex(h => norm(h) === 'pin');
+      aoa.slice(hi + 1).forEach(r => { if (r[li] && r[pi] !== '') rows.push({ login_id: String(r[li]).trim(), pin: String(r[pi]).trim() }); });
+    }
+    if (!rows.length) { $('#pmsg').innerHTML = '<div class="warn" style="margin-bottom:12px">ফাইলে "login_id" (বা "Login ID") আর "pin" কলাম পাওয়া যায়নি।</div>'; return; }
+    const r = await arpc('ac_admin_vault_restore', { p_rows: rows });
+    $('#pmsg').innerHTML = `<div class="${r.restored ? 'good' : 'warn'}" style="margin-bottom:12px"><b>${r.restored} জনের পিন ভল্টে রাখা হয়েছে।</b>${r.mismatch ? ` ${r.mismatch} জনের পিন বর্তমান পিনের সাথে মেলেনি (পুরোনো ফাইল বা পরে বদলানো), তাই বাদ।` : ''}${r.unknown ? ` ${r.unknown}টি আইডি তালিকায় নেই।` : ''} কারও লগইন বদলায়নি।</div>`;
+    loadPeople();
+  } catch (err) { $('#pmsg').innerHTML = `<div class="warn" style="margin-bottom:12px">ফাইলটি পড়া যায়নি: ${esc(err.message)}</div>`; }
 });
 
 /* ───────── teams ───────── */

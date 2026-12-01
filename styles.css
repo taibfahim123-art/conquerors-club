@@ -150,3 +150,26 @@ tr.mine td{background:var(--gold-soft)}
 @media (min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:18px}}
 .foot{text-align:center}
 .state{max-width:520px;margin:12vh auto;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+
+/* club levels (রুকি → অ্যাচিভার) */
+.lv{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;white-space:nowrap;background:var(--track);color:var(--ink)}
+.lv.l3,.lv.l4{background:var(--ok-soft);color:var(--ok)}
+.lv.l5,.lv.l6{background:var(--gold-soft);color:var(--warn)}
+.lv.l7{background:var(--mag);color:#fff}
+.lv.big{font-size:15px;padding:4px 14px}
+.race .lv{background:rgba(255,255,255,.14);color:#fff}
+.race .lv.l7{background:var(--gold);color:#10201F}
+.lvrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.lvnext{font-size:14.5px}
+.ladder{margin-top:8px;font-size:13.5px}
+.ladder summary{cursor:pointer;color:#BFDCD5;width:max-content;max-width:100%}
+.ladder p{margin:6px 0}
+.ladder .steps{display:flex;flex-wrap:wrap;gap:6px}
+.ladder .steps span{border-radius:999px;padding:2px 9px;background:rgba(255,255,255,.08);color:#BFDCD5}
+.ladder .steps .done{color:#fff}
+.ladder .steps .on{background:var(--gold);color:#10201F;font-weight:700}
+
+/* auto-update banner */
+.upd{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1000;background:var(--mag);color:#fff;border-radius:999px;padding:9px 18px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px)}
+.upd button{background:#fff;color:var(--mag2);border:0;border-radius:999px;padding:4px 12px;font-weight:700}
+.lo{color:var(--bad)}

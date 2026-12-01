@@ -1,5 +1,5 @@
-import { rpc, store, configured } from './api.js';
-import { LEVELS, score, monthFrac } from './engine.js';
+import { rpc, store, configured } from './api.js?v=2026120101';
+import { LEVELS, score, monthFrac, RANKS, RANK_ICONS, DSS_STEPS, levelByScore, levelByRank, nextByRank, nextByScore } from './engine.js?v=2026120101';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,6 +16,7 @@ const KP = { t: 'TRX', r: 'REG', vo: 'SAV-VOL', c: 'SAV-CNT', u: 'UBP', a: 'A2M'
 const MB = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
 const TEAM_COLORS = ['#0F6E6F', '#D6135F', '#7A3EB1', '#C25E00', '#1E5BB8', '#2E7D32', '#8A6A00', '#AD1457', '#00796B', '#5D4037', '#3949AB', '#6D7A00'];
 const TOKEN = 'acm_token';
+const lvB = (i, cls = '') => `<span class="lv l${i} ${cls}">${RANK_ICONS[i]} ${RANKS[i]}</span>`;
 
 /* ───────── boat drawing (nouka baich long-boat) ───────── */
 function boat(w = 120, color = '#D6135F', rowers = 7) {
@@ -100,12 +101,12 @@ function prepare() {
   DSO = D.ra.map(d => ({ ...d, ...(({ s, parts }) => ({ sc: s, parts }))(score(d.v, 'dso', FR)) }));
   DHN = D.dh.map(d => d.name);
   DHN.forEach(dh => DSO.filter(d => d.dh === dh).sort((a, b) => b.sc - a.sc).forEach((d, i) => { d.rk = i + 1; }));
-  TERR = [...DSO].sort((a, b) => b.sc - a.sc); TERR.forEach((d, i) => { d.trk = i + 1; });
-  TEAM = D.teams.map((t, i) => { const r = score(t.v, 'dss', FR); return { ...t, s: r.s, parts: r.parts, col: t.col || TEAM_COLORS[i % TEAM_COLORS.length] }; })
+  TERR = [...DSO].sort((a, b) => b.sc - a.sc); TERR.forEach((d, i) => { d.trk = i + 1; d.lv = levelByRank(i + 1, TERR.length); });
+  TEAM = D.teams.map((t, i) => { const r = score(t.v, 'dss', FR); return { ...t, s: r.s, u: r.u, lv: levelByScore(r.u), parts: r.parts, col: t.col || TEAM_COLORS[i % TEAM_COLORS.length] }; })
     .sort((a, b) => b.s - a.s);
   TEAM.forEach((t, i) => { t.rk = i + 1; });
   OMS = D.dh.map(d => { const r = score(d.v, 'om', FR); return { ...d, s: r.s, parts: r.parts }; }).sort((a, b) => b.s - a.s);
-  OMS.forEach((o, i) => { o.rk = i + 1; });
+  OMS.forEach((o, i) => { o.rk = i + 1; o.lv = levelByRank(i + 1, OMS.length); });
 }
 const meDso = () => ME.role === 'dso' ? DSO.find(d => d.dso_id === ME.dso_id) : null;
 const meTeam = () => ME.dss_id ? TEAM.find(t => t.dss_id === ME.dss_id) : null;
@@ -151,7 +152,7 @@ function header() {
 function race() {
   const P = $('#race'); const MAX = 140;
   const pos = s => Math.max(3, Math.min(s, MAX) / MAX * 100);
-  let me, rivals, title, rankLine, msg, levelKeys, parts;
+  let me, rivals, title, rankLine, msg, levelKeys, parts, lv, nx, how;
   const d = meDso(), t = meTeam(), o = meOm();
   if (d) {
     me = d.sc; parts = d.parts; levelKeys = LEVELS.dso;
@@ -160,6 +161,8 @@ function race() {
     title = 'আপনার নৌকা';
     rankLine = `ডিস্ট্রিবিউটরে ${bn(d.rk)}/${bn(peers)}, টেরিটরিতে ${bn(d.trk)}/${bn(DSO.length)}`;
     msg = d.rk === 1 ? 'আপনি ডিস্ট্রিবিউটরে সবার আগে। জায়গাটা ধরে রাখুন।' : `সামনের নৌকা ধরতে আর ${bn((above.sc - d.sc + 0.1).toFixed(1))} পয়েন্ট দরকার।`;
+    lv = d.lv; nx = nextByRank(TERR.map(x => ({ score: x.sc })), d.trk - 1);
+    how = `টেরিটরির সব ডিএসও-র মধ্যে আপনার র‍্যাংক থেকে লেভেল ঠিক হয়: সেরা ৮ ভাগের ১ ভাগ ${RANKS[7]}, তার পরের ভাগ ${RANKS[6]}, এভাবে নিচে ${RANKS[0]}।`;
   } else if (ME.role === 'dss' && t) {
     me = t.s; parts = t.parts; levelKeys = LEVELS.dss;
     rivals = TEAM.filter(x => x !== t).map(x => x.s);
@@ -167,12 +170,16 @@ function race() {
     rankLine = `${bn(TEAM.length)}টি টিমের মধ্যে ${bn(t.rk)} নম্বরে, ${bn(t.n)} জন ডিএসও`;
     const above = TEAM.find(x => x.rk === t.rk - 1);
     msg = t.rk === 1 ? 'আপনার টিম টেরিটরিতে সবার আগে।' : `সামনের টিম ধরতে আর ${bn((above.s - t.s + 0.1).toFixed(1))} পয়েন্ট দরকার।`;
+    lv = t.lv; nx = nextByScore(t.u);
+    how = `ডিএসএস লেভেল ঠিক হয় টিমের ক্যাপ ছাড়া স্কোর দিয়ে (এখন ${bn(t.u.toFixed(1))}): ${RANKS.map((r, i) => `${r} ${i ? bn(DSS_STEPS[i]) + '+' : bn(DSS_STEPS[1]) + '-এর নিচে'}`).join(', ')}।`;
   } else if (o) {
     me = o.s; parts = o.parts; levelKeys = LEVELS.om;
     rivals = OMS.filter(x => x !== o).map(x => x.s);
     title = 'আপনার ডিস্ট্রিবিউটরের নৌকা';
     rankLine = `${bn(OMS.length)}টি ডিস্ট্রিবিউটরের মধ্যে ${bn(o.rk)} নম্বরে`;
     msg = o.rk === 1 ? 'আপনার ডিস্ট্রিবিউটর টেরিটরিতে সবার আগে।' : 'সামনের ডিস্ট্রিবিউটরকে ধরার সুযোগ এখনো আছে।';
+    lv = o.lv; nx = nextByRank(OMS.map(x => ({ score: x.s })), o.rk - 1);
+    how = 'ডিস্ট্রিবিউটরদের মধ্যে র‍্যাংক থেকে লেভেল ঠিক হয়।';
   }
   if (me == null) { // TM: whole-territory podium
     const top = TERR.slice(0, 3);
@@ -185,7 +192,10 @@ function race() {
     const x = parts[k]; if (!x) return '';
     return `<div class="kb"><div class="r"><b>${ME.role === 'om' && k === 'a' ? 'BZP' : KP[k]}</b><span class="num">${pc(x.p)}</span></div><div class="meter"><i style="width:${Math.min(x.p, 1) * 100}%"></i></div><div class="r mut" style="margin-top:4px;font-size:12px"><span>${bn(x.pts.toFixed(1))}/${bn(w)} পয়েন্ট</span><span>${b === 'MTD' ? 'আজ পর্যন্ত' : 'পুরো মাস'}</span></div></div>`;
   }).join('');
+  const lvLine = `<div class="lvrow">${lvB(lv, 'big')}<span class="mut">লেভেল ${bn(lv + 1)}/৮</span><span class="lvnext">${nx ? `${RANK_ICONS[nx.level]} ${RANKS[nx.level]} হতে আর <b>${bn(nx.need.toFixed(1))}</b> পয়েন্ট` : '👑 সর্বোচ্চ লেভেলে আছেন!'}</span></div>
+    <details class="ladder"><summary>লেভেল কীভাবে ঠিক হয়?</summary><p class="mut">${how}</p><div class="steps">${RANKS.map((r, i) => `<span class="${i === lv ? 'on' : i < lv ? 'done' : ''}">${RANK_ICONS[i]} ${r}</span>`).join('')}</div></details>`;
   P.innerHTML = `<div class="head"><div><h2>${title}</h2><div class="mut">${rankLine}</div></div><div class="score num">${me.toFixed(1)}<small>স্কোর</small></div></div>
+    ${lvLine}
     <div class="water">${rivals.map(s => `<span class="rival" style="left:${pos(s)}%" title="${s.toFixed(1)}"></span>`).join('')}
       <span class="goal" style="left:${pos(100)}%"><span>লক্ষ্য ১০০</span></span>
       <span class="me" id="meBoat" style="left:3%">${boat(96, '#D6135F', 6)}</span></div>
@@ -219,8 +229,8 @@ function champs() {
 
 function omTable() {
   const keys = LEVELS.om.map(x => x[0]);
-  $('#tom').innerHTML = `<thead><tr><th>#</th><th class="l">ডিস্ট্রিবিউটর</th>${keys.map(k => `<th>${k === 'a' ? 'BZP' : KP[k]}</th>`).join('')}<th>স্কোর</th></tr></thead><tbody>${OMS.map((o, i) =>
-    `<tr class="${ME.role === 'om' && o.name === ME.dh ? 'mine' : ''}"><td>${MED[i] || i + 1}</td><td class="l"><b>${esc(tc(o.name))}</b></td>${keys.map(k => pcCell(o.parts[k].p)).join('')}<td><span class="sc ${tier(o.s)}">${o.s.toFixed(1)}</span></td></tr>`).join('')}</tbody>`;
+  $('#tom').innerHTML = `<thead><tr><th>#</th><th class="l">ডিস্ট্রিবিউটর</th>${keys.map(k => `<th>${k === 'a' ? 'BZP' : KP[k]}</th>`).join('')}<th>স্কোর</th><th class="l">লেভেল</th></tr></thead><tbody>${OMS.map((o, i) =>
+    `<tr class="${ME.role === 'om' && o.name === ME.dh ? 'mine' : ''}"><td>${MED[i] || i + 1}</td><td class="l"><b>${esc(tc(o.name))}</b></td>${keys.map(k => pcCell(o.parts[k].p)).join('')}<td><span class="sc ${tier(o.s)}">${o.s.toFixed(1)}</span></td><td class="l">${lvB(o.lv)}</td></tr>`).join('')}</tbody>`;
 }
 
 function teams() {
@@ -229,6 +239,7 @@ function teams() {
     const mine = ME.dss_id === t.dss_id;
     return `<div class="team${mine ? ' mine' : ''}" style="--c:${esc(t.col)}"><div class="h"><div style="min-width:0"><b>${esc(tc(t.team))}</b><span class="mut">${t.team !== t.dss ? esc(tc(t.dss)) + ', ' : ''}${bn(t.n)} জন</span></div><span class="rk">${MED[t.rk - 1] || bn(t.rk)}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="mut">টিম স্কোর</span><span class="sc ${tier(t.s)} num">${t.s.toFixed(1)}</span></div>
+      <div>${lvB(t.lv)}</div>
       ${['t', 'r', 'u'].map(k => `<div><div style="display:flex;justify-content:space-between;font-size:12.5px"><span>${KP[k]}</span><span class="num">${pc(t.parts[k].p)}</span></div><div class="meter"><i class="${t.parts[k].p >= 1 ? 'full' : ''}" style="width:${Math.min(t.parts[k].p, 1) * 100}%"></i></div></div>`).join('')}</div>`;
   }).join('');
 }
@@ -236,8 +247,8 @@ function teams() {
 function dsoTable() {
   const L = filtered().sort((a, b) => a.dh === b.dh ? a.rk - b.rk : a.dh.localeCompare(b.dh));
   const keys = LEVELS.dso.map(x => x[0]); const me = meDso();
-  $('#tdso').innerHTML = `<thead><tr><th>র‍্যাংক</th><th class="l">ডিএসও</th><th class="l">টিম</th>${keys.map(k => `<th>${KP[k]}</th>`).join('')}<th>স্কোর</th></tr></thead><tbody>${L.map(d =>
-    `<tr class="click${d === me ? ' mine' : ''}" tabindex="0" data-id="${esc(d.dso_id)}"><td>${MED[d.rk - 1] || d.rk}</td><td class="l"><div class="nm"><span class="av sm">${esc(ini(d.name))}</span><b>${esc(tc(d.name))}</b></div></td><td class="l mut">${esc(tc(TEAM.find(t => t.dss_id === d.dss_id)?.team || d.dss))}</td>${keys.map(k => pcCell(d.parts[k].p)).join('')}<td><span class="sc ${tier(d.sc)}">${d.sc.toFixed(1)}</span></td></tr>`).join('')}</tbody>`;
+  $('#tdso').innerHTML = `<thead><tr><th>র‍্যাংক</th><th class="l">ডিএসও</th><th class="l">টিম</th>${keys.map(k => `<th>${KP[k]}</th>`).join('')}<th>স্কোর</th><th class="l">লেভেল</th></tr></thead><tbody>${L.map(d =>
+    `<tr class="click${d === me ? ' mine' : ''}" tabindex="0" data-id="${esc(d.dso_id)}"><td>${MED[d.rk - 1] || d.rk}</td><td class="l"><div class="nm"><span class="av sm">${esc(ini(d.name))}</span><b>${esc(tc(d.name))}</b></div></td><td class="l mut">${esc(tc(TEAM.find(t => t.dss_id === d.dss_id)?.team || d.dss))}</td>${keys.map(k => pcCell(d.parts[k].p)).join('')}<td><span class="sc ${tier(d.sc)}">${d.sc.toFixed(1)}</span></td><td class="l">${lvB(d.lv)}</td></tr>`).join('')}</tbody>`;
 }
 function foot() {
   const u = new Date(D.updated);
@@ -250,7 +261,7 @@ function detail(d) {
   const rows = LEVELS.dso.map(([k, b, w]) => { const x = d.parts[k]; const m = k === 't' || k === 'vo'; return `<tr><td><b>${KP[k]}</b><div class="mut">${b === 'MTD' ? 'আজ পর্যন্ত' : 'পুরো মাস'}, ${bn(w)} পয়েন্ট</div></td><td>${m ? cr(x.trg) : nf(x.trg)}</td><td>${m ? cr(x.ach) : nf(x.ach)}</td>${pcCell(x.p)}<td><b>${x.pts.toFixed(1)}</b></td></tr>`; }).join('');
   const need = LEVELS.dso.filter(([k]) => d.parts[k].p < 1).map(([k, b]) => { const x = d.parts[k]; const tg = b === 'MTD' ? x.trg * FR : x.trg; const gap = tg - x.ach; return `<li><b>${KP[k]}</b>: আর <span class="num">${k === 't' || k === 'vo' ? cr(gap) : nf(Math.ceil(gap))}</span> হলে ১০০%</li>`; }).join('');
   S.innerHTML = `<div class="in" role="dialog" aria-modal="true" aria-label="${esc(tc(d.name))}"><div class="bar" style="margin-bottom:14px"><div class="who"><span class="av">${esc(ini(d.name))}</span><div><b>${esc(tc(d.name))}</b><div class="mut">${esc(tc(d.dss))}, ${esc(tc(d.dh))}</div></div></div><button class="ghost" id="cl" type="button">বন্ধ করুন</button></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="sc ${tier(d.sc)}">স্কোর ${d.sc.toFixed(1)}</span><span class="pill">ডিস্ট্রিবিউটর র‍্যাংক ${bn(d.rk)}</span><span class="pill">টেরিটরি র‍্যাংক ${bn(d.trk)}</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="sc ${tier(d.sc)}">স্কোর ${d.sc.toFixed(1)}</span><span class="pill">ডিস্ট্রিবিউটর র‍্যাংক ${bn(d.rk)}</span><span class="pill">টেরিটরি র‍্যাংক ${bn(d.trk)}</span>${lvB(d.lv)}</div>
     <div class="scroll"><table><thead><tr><th>KPI</th><th>টার্গেট</th><th>অর্জন</th><th>%</th><th>পয়েন্ট</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${need ? `<h3 style="margin-top:16px;font-size:18px">লক্ষ্য পূরণে বাকি</h3><ul style="margin:8px 0 0;padding-left:20px">${need}</ul>` : '<p>সব KPI-তে ১০০% ছাড়িয়েছে।</p>'}</div>`;
   S.hidden = false; $('#cl').focus();

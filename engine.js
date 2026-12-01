@@ -299,13 +299,43 @@ export function monthFrac(till) {
   return d / new Date(y, m, 0).getDate();
 }
 export function score(v, level, frac) {
-  let s = 0; const parts = {};
+  let s = 0, u = 0; const parts = {};
   LEVELS[level].forEach(([k, b, w, cap]) => {
     const x = v[k]; if (!x) return;
     const tg = b === 'MTD' ? x.trg * frac : x.trg;
     const p = tg ? x.ach / tg : 0;
     const pts = w * Math.min(p, cap);
-    s += pts; parts[k] = { p, pts, w, cap, b, trg: x.trg, ach: x.ach };
+    s += pts; u += w * p; parts[k] = { p, pts, w, cap, b, trg: x.trg, ach: x.ach };
   });
-  return { s, parts };
+  return { s, parts, u }; // u = uncapped score (used for DSS levels)
+}
+
+/* ---------- club levels (same ladder as Gazipur Central) ----------
+ * DSS: by uncapped team score. Below 90 = রুকি, then 90/100/110/120/130/135/140.
+ * DSO and OM: by rank within their role across the territory, in 8 equal bands
+ * (top 1/8 = অ্যাচিভার … bottom 1/8 = রুকি). */
+export const RANKS = ['রুকি', 'ফাইটার', 'প্লেমেকার', 'প্রো', 'অল-স্টার', 'চ্যাম্পিয়ন', 'হিরো', 'অ্যাচিভার'];
+export const RANK_ICONS = ['🌱', '🥊', '🎯', '⭐', '🌟', '🏆', '🦸', '👑'];
+export const DSS_STEPS = [80, 90, 100, 110, 120, 130, 135, 140];
+export function levelByScore(u) {
+  const met = DSS_STEPS.filter(x => u >= x).length;
+  return Math.max(0, met - 1);
+}
+export function levelByRank(rank, n) {
+  if (!n || !rank) return 0;
+  return Math.min(7, Math.max(0, Math.ceil(8 * (n - rank + 1) / n) - 1));
+}
+/** Points needed to reach the next level. list = peers sorted best-first with .score; me = index in list. */
+export function nextByRank(list, i) {
+  const n = list.length, cur = levelByRank(i + 1, n);
+  if (cur >= 7) return null;
+  for (let r = i; r >= 1; r--) { // r = rank to reach (1-based); person currently there is list[r-1]
+    if (levelByRank(r, n) > cur) return { level: levelByRank(r, n), need: Math.max(0.1, list[r - 1].score - list[i].score + 0.1) };
+  }
+  return null;
+}
+export function nextByScore(u) {
+  const cur = levelByScore(u);
+  if (cur >= 7) return null;
+  return { level: cur + 1, need: Math.max(0.1, DSS_STEPS[cur + 1] - u) };
 }

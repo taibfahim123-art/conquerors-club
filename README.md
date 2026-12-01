@@ -83,3 +83,19 @@ Not used: Agent Performance and Remittance Count targets (no matching report), a
 
 ## Credits
 Excel parsing by [SheetJS Community Edition](https://sheetjs.com) 0.18.5, vendored in `vendor/` (Apache-2.0).
+
+## Added 1 Dec 2026 (from the Gazipur handbook)
+
+**Auto update.** Every page has `<meta name="ac-build">` and loads `update.js`. It checks `version.json`
+(and a fresh copy of the page) every 2 minutes and when the app is reopened. If anything changed it shows
+"✨ নতুন আপডেট এসেছে — আপডেট হচ্ছে…" and reloads into the new version, never while someone is typing,
+at most 3 times per session. The admin page only shows a "রিফ্রেশ করুন" button.
+Always upload **all files together** (pages, `.js`, `version.json`), because the build number is stamped into each of them.
+
+**Levels (রুকি → অ্যাচিভার).** DSS: by uncapped team score (below 90 রুকি, then 90/100/110/120/130/135/140).
+DSO and OM: by rank in the territory in 8 equal bands. The race panel shows the level and the points needed for the next one.
+
+**PIN vault.** Each PIN is also stored encrypted in `ac_pin_vault` (key in Supabase Vault, secret `ac_pin_vault_key`,
+made automatically). Admin → লগইন ও পিন: show PINs, Copy SMS / 💬 SMS per person, copy all SMS, Excel of everyone,
+and "পুরোনো পিনের ফাইল থেকে ভল্ট ভরুন" to fill the vault from an old PIN CSV/Excel (a PIN is kept only if it matches the current one).
+New, reset and self-changed PINs go into the vault automatically. After updating the code, re-run the whole SQL file once.
