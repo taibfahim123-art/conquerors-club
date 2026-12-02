@@ -1,4 +1,4 @@
-/* Achievers' Club — Manikganj
+/* Conquerors' Club (কনকিউরস ক্লাব) — Manikganj
  * Report engine: turns the daily bKash Excel reports into one month snapshot.
  * Runs in the browser (admin.html) and in Node (tests). No network, no DOM.
  *

@@ -1,5 +1,5 @@
-import { rpc, store, configured } from './api.js?v=2026120101';
-import { LEVELS, score, monthFrac, RANKS, RANK_ICONS, DSS_STEPS, levelByScore, levelByRank, nextByRank, nextByScore } from './engine.js?v=2026120101';
+import { rpc, store, configured } from './api.js?v=2026120102';
+import { LEVELS, score, monthFrac, RANKS, RANK_ICONS, DSS_STEPS, levelByScore, levelByRank, nextByRank, nextByScore } from './engine.js?v=2026120102';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

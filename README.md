@@ -1,10 +1,12 @@
-# Achievers’ Club · Manikganj
+# কনকিউরস ক্লাব · Conquerors’ Club · Manikganj
+
+(Formerly "Achievers’ Club". Internal database names still start with `ac_`; that is intentional.)
 
 Monthly leaderboard for the bKash Manikganj territory: DSO, DSS team and OM scores, built from the daily reports.
 It's a static site on GitHub Pages, with the data stored in Supabase behind locked tables.
 
-Live site (after step 5): `https://taibfahim123-art.github.io/achievers-club-manikganj/`
-Admin page: `…/achievers-club-manikganj/admin.html`
+Live site (after step 5): `https://taibfahim123-art.github.io/conquerors-club/`
+Admin page: `…/conquerors-club/admin.html`
 
 ## How it works
 

@@ -1,5 +1,5 @@
-import { rpc, signIn, refresh, store, ApiError } from './api.js?v=2026120101';
-import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js?v=2026120101';
+import { rpc, signIn, refresh, store, ApiError } from './api.js?v=2026120102';
+import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js?v=2026120102';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,7 +110,7 @@ async function publish() {
 /* ───────── PIN sheet: SMS / copy / Excel ───────── */
 const PINS = new Map(); // login_id -> { login_id, name, role, pin } (latest known)
 const SITE = new URL('./', location.href).href;
-const smsText = p => `Achievers’ Club – মানিকগঞ্জ\nনাম: ${p.name}\nলগইন আইডি: ${p.login_id}\nপিন: ${p.pin}\nলিংক: ${SITE}\nপিন অন্য কাউকে দেবেন না।`;
+const smsText = p => `কনকিউরস ক্লাব (Conquerors’ Club) – মানিকগঞ্জ\nনাম: ${p.name}\nলগইন আইডি: ${p.login_id}\nপিন: ${p.pin}\nলিংক: ${SITE}\nপিন অন্য কাউকে দেবেন না।`;
 const smsHref = p => `sms:${/^01\d{9}$/.test(p.login_id) ? p.login_id : ''}?&body=${encodeURIComponent(smsText(p))}`;
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* fall back below */ }
@@ -144,7 +144,7 @@ document.addEventListener('click', async e => {
   const n = e.target.closest('[data-new]');
   if (n) {
     if (n.dataset.new === 'copy') flash(n, await copyText(NEWLIST.map(smsText).join('\n\n— — —\n\n')) ? `${NEWLIST.length} জনের SMS কপি হয়েছে ✓` : 'কপি হয়নি');
-    else excel(NEWLIST, `achievers-club-manikganj-new-pins-${stamp()}.xlsx`);
+    else excel(NEWLIST, `conquerors-club-new-pins-${stamp()}.xlsx`);
   }
 });
 
@@ -186,7 +186,7 @@ $('#copyAll').addEventListener('click', async e => {
 $('#xlsAll').addEventListener('click', () => {
   const L = PEOPLE.filter(p => p.active);
   if (!L.length) return;
-  excel(L, `achievers-club-manikganj-all-pins-${stamp()}.xlsx`);
+  excel(L, `conquerors-club-all-pins-${stamp()}.xlsx`);
 });
 $('#restore').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;

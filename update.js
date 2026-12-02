@@ -1,4 +1,4 @@
-/* Achievers' Club — Manikganj: auto update.
+/* Conquerors' Club (কনকিউরস ক্লাব) — Manikganj: auto update.
  * Every page carries <meta name="ac-build">. We regularly ask for version.json (and a fresh copy
  * of this page). If either changed, show a banner and reload into the new version.
  *  - field pages: reload by themselves, but never while someone is typing; max 3 reloads per session
