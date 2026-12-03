@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2026120102';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2026120301';
 
 export const store = {
   get(k, s = localStorage) { try { return s.getItem(k); } catch (e) { return null; } },

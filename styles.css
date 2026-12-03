@@ -173,3 +173,15 @@ tr.mine td{background:var(--gold-soft)}
 .upd{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1000;background:var(--mag);color:#fff;border-radius:999px;padding:9px 18px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;max-width:calc(100vw - 32px)}
 .upd button{background:#fff;color:var(--mag2);border:0;border-radius:999px;padding:4px 12px;font-weight:700}
 .lo{color:var(--bad)}
+
+/* ওস্তাদ AI chat */
+.osbtn{padding:8px 14px;font-size:14.5px}
+.osthad{display:flex;flex-direction:column;max-width:640px;margin:0 auto}
+.olog{display:flex;flex-direction:column;gap:8px;max-height:min(52vh,460px);overflow-y:auto;padding:4px 2px;margin-bottom:10px}
+.ob{max-width:88%;padding:9px 13px;border-radius:14px;font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
+.ob.ai{background:var(--track);align-self:flex-start;border-bottom-left-radius:4px}
+.ob.me{background:var(--river);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:5px 11px;font-size:13px}
+.oform{display:flex;gap:8px}
+.oform .inp{flex:1;min-width:0}

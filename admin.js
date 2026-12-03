@@ -1,5 +1,5 @@
-import { rpc, signIn, refresh, store, ApiError } from './api.js?v=2026120102';
-import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js?v=2026120102';
+import { rpc, signIn, refresh, store, ApiError } from './api.js?v=2026120301';
+import { detect, build, REPORT_LABELS, REQUIRED, score, monthFrac } from './engine.js?v=2026120301';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

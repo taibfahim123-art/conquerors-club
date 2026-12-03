@@ -76,6 +76,14 @@ create table if not exists public.ac_vault_keyring (   -- fallback key store, us
   k   text not null
 );
 
+create table if not exists public.ac_ai_usage (        -- Osthad AI: questions per person per day
+  login_id  text not null references public.ac_people(login_id) on delete cascade,
+  day       date not null,
+  n         int  not null default 0,
+  primary key (login_id, day)
+);
+
+alter table public.ac_ai_usage      enable row level security;
 alter table public.ac_pin_vault     enable row level security;
 alter table public.ac_vault_keyring enable row level security;
 alter table public.ac_people      enable row level security;
@@ -87,7 +95,7 @@ alter table public.ac_admins      enable row level security;
 
 revoke all on public.ac_people, public.ac_sessions, public.ac_login_guard,
               public.ac_snapshots, public.ac_teams, public.ac_admins,
-              public.ac_pin_vault, public.ac_vault_keyring
+              public.ac_pin_vault, public.ac_vault_keyring, public.ac_ai_usage
   from anon, authenticated, public;
 
 -- ───────────────────────── helpers ─────────────────────────
@@ -267,6 +275,33 @@ begin
       'dh',    coalesce((select jsonb_agg(e - 'ma') from jsonb_array_elements(v_s.data->'dh') e), '[]')
     ));
 end $$;
+
+-- Osthad AI quota. Called by the "osthad" Edge Function before asking the AI (and refund if the AI failed).
+-- 25 questions per person per day (Asia/Dhaka); the TM has no limit.
+create or replace function public.ac_osthad_take(p_token text) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare v_p public.ac_people := public.ac_session_person(p_token);
+        v_day date := (now() at time zone 'Asia/Dhaka')::date;
+        v_lim int := 25; v_n int;
+begin
+  if v_p.login_id is null then return jsonb_build_object('ok', false, 'error', 'session'); end if;
+  insert into public.ac_ai_usage(login_id, day, n) values (v_p.login_id, v_day, 0) on conflict do nothing;
+  select n into v_n from public.ac_ai_usage where login_id = v_p.login_id and day = v_day for update;
+  if v_p.role <> 'tm' and v_n >= v_lim then
+    return jsonb_build_object('ok', false, 'error', 'limit', 'limit', v_lim);
+  end if;
+  update public.ac_ai_usage set n = n + 1 where login_id = v_p.login_id and day = v_day;
+  delete from public.ac_ai_usage where day < v_day - 40;
+  return jsonb_build_object('ok', true, 'role', v_p.role, 'name', v_p.name,
+    'left', case when v_p.role = 'tm' then null else v_lim - v_n - 1 end);
+end $$;
+
+create or replace function public.ac_osthad_refund(p_token text) returns void
+language sql volatile security definer set search_path = public as $$
+  update public.ac_ai_usage set n = greatest(0, n - 1)
+   where login_id = (public.ac_session_person(p_token)).login_id
+     and day = (now() at time zone 'Asia/Dhaka')::date
+$$;
 
 -- ───────────────────────── admin RPCs ─────────────────────────
 create or replace function public.ac_admin_whoami() returns jsonb
@@ -464,6 +499,8 @@ grant execute on function public.ac_login(text, text)              to anon, auth
 grant execute on function public.ac_logout(text)                   to anon, authenticated;
 grant execute on function public.ac_change_pin(text, text, text)   to anon, authenticated;
 grant execute on function public.ac_dashboard(text)                to anon, authenticated;
+grant execute on function public.ac_osthad_take(text)              to anon, authenticated;
+grant execute on function public.ac_osthad_refund(text)            to anon, authenticated;
 
 grant execute on function public.ac_admin_whoami()                 to authenticated;
 grant execute on function public.ac_admin_publish(jsonb, jsonb)    to authenticated;

@@ -1,5 +1,6 @@
-import { rpc, store, configured } from './api.js?v=2026120102';
-import { LEVELS, score, monthFrac, RANKS, RANK_ICONS, DSS_STEPS, levelByScore, levelByRank, nextByRank, nextByScore } from './engine.js?v=2026120102';
+import { rpc, store, configured } from './api.js?v=2026120301';
+import { openOsthad } from './osthad.js?v=2026120301';
+import { LEVELS, score, monthFrac, RANKS, RANK_ICONS, DSS_STEPS, levelByScore, levelByRank, nextByRank, nextByScore } from './engine.js?v=2026120301';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,6 +271,11 @@ $('#tdso').addEventListener('click', e => { const tr = e.target.closest('tr[data
 $('#tdso').addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-id]'); if (tr) detail(DSO.find(d => d.dso_id === tr.dataset.id)); } });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.id === 'cl') $('#sheet').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sheet').hidden = true; });
+
+/* ───────── ওস্তাদ AI ───────── */
+$('#osthadBtn').addEventListener('click', () => openOsthad(() => ({
+  ME, D, FR, DSO, TEAM, OMS, TERR, token: store.get(TOKEN), terrParts: score(D.terr, 'om', FR).parts,
+})));
 
 /* ───────── change PIN ───────── */
 $('#pinBtn').addEventListener('click', () => {

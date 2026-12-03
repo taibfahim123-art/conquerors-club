@@ -101,3 +101,15 @@ DSO and OM: by rank in the territory in 8 equal bands. The race panel shows the 
 made automatically). Admin → লগইন ও পিন: show PINs, Copy SMS / 💬 SMS per person, copy all SMS, Excel of everyone,
 and "পুরোনো পিনের ফাইল থেকে ভল্ট ভরুন" to fill the vault from an old PIN CSV/Excel (a PIN is kept only if it matches the current one).
 New, reset and self-changed PINs go into the vault automatically. After updating the code, re-run the whole SQL file once.
+
+## Osthad AI coach (added 3 Dec 2026)
+
+`osthad.js` adds a 🧑‍🏫 ওস্তাদ button. It builds a text "facts" sheet from the leaderboard the person already sees
+(own KPIs with "1 point = K", cap room, rank, level, team lines; no wallet numbers) and sends it with the question to the
+Supabase Edge Function `supabase/functions/osthad/index.ts`, which holds the Gemini key and answers as a funny Bangla coach.
+Limit: 25 questions per person per day (TM unlimited), counted in `ac_ai_usage` by `ac_osthad_take` / `ac_osthad_refund`.
+
+Setup: Gemini key from aistudio.google.com → Supabase Edge Functions → Secrets → `GEMINI_API_KEY`;
+deploy the function named `osthad` from the dashboard editor; turn **off** JWT verification for it (the site sends its own token);
+re-run the main SQL file once. Optional secret `GEMINI_MODEL` (default `gemini-flash-latest`, falls back to `gemini-2.5-flash`).
+Note: on Gemini's free tier Google may use prompts to improve its products; the facts contain names and sales numbers, never PINs or wallets.
